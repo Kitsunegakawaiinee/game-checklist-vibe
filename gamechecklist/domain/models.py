@@ -34,8 +34,8 @@ class DisplayState(str, Enum):
     UNTRACKED = "untracked"  # no record for the day (game added after its deadline)
 
 
-# Games the user still has something to play for.
-FOCUS_STATUSES = frozenset({Status.PENDING, Status.PARTIAL})
+# Games shown on the Focus page. Partial is left out on purpose: it means "done for now".
+FOCUS_STATUSES = frozenset({Status.PENDING})
 # Statuses that end a run of missed days.
 STREAK_BREAKING = frozenset({Status.CLEARED, Status.PARTIAL})
 

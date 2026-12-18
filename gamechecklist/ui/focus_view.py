@@ -9,11 +9,12 @@ from ..context import AppContext
 from ..domain.models import DisplayState
 from .common import guard
 from .formatting import status_text, time_left_text
+from .widgets.check_block import CheckBlock
 from .widgets.status_button import StatusButton
 
 
 class FocusView(QWidget):
-    """Only the games you still have to play (pending or partial), nearest deadline first."""
+    """Only the games still pending, nearest deadline first. Check block at the front of each row."""
 
     changed = Signal()
 
@@ -25,15 +26,15 @@ class FocusView(QWidget):
         self.empty.setStyleSheet("font-size: 16px; color: gray; padding: 40px;")
 
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Game", "Vendor", "Resets (Thai)", "Time left", "Status"])
+        self.table.setHorizontalHeaderLabels(["", "Game", "Resets (Thai)", "Time left", "Status"])
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(32)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col in (1, 2, 3, 4):
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        for col in (0, 2, 3, 4):
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
 
         layout = QVBoxLayout(self)
@@ -46,10 +47,11 @@ class FocusView(QWidget):
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
             urgent = row.display in (DisplayState.OVERDUE, DisplayState.DUE_SOON)
-            cells = [
-                row.game.name, row.vendor.name, f"{row.deadline:%a %H:%M}", time_left_text(row, now),
-            ]
-            for c, text in enumerate(cells):
+            block = CheckBlock(row.game.id, row.status)
+            block.statusChosen.connect(self._on_status_chosen)
+            self.table.setCellWidget(r, 0, block)
+            cells = [row.game.name, f"{row.deadline:%a %H:%M}", time_left_text(row, now)]
+            for c, text in enumerate(cells, start=1):
                 item = QTableWidgetItem(text)
                 if urgent and c == 3:
                     item.setForeground(Qt.GlobalColor.red)
@@ -63,4 +65,4 @@ class FocusView(QWidget):
 
     def _on_status_chosen(self, game_id: int, status) -> None:
         guard(self, self.ctx.checklist.set_status, game_id, status)
-        QTimer.singleShot(0, self.changed.emit)   # deferred: the button is about to be rebuilt
+        QTimer.singleShot(0, self.changed.emit)   # deferred: the widgets are about to be rebuilt

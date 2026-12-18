@@ -72,6 +72,22 @@ def test_ticking_checkbox_clears_game(window):
     assert window.progress.text() == "1/2 cleared"
 
 
+def test_checkbox_cycles_checked_partial_pending(window):
+    qapp = QApplication.instance()
+    tree = window.checklist_view.tree
+    game_id = game_items(tree)[0].data(0, Qt.ItemDataRole.UserRole)[1]
+    seen = []
+    for _ in range(3):
+        item = next(i for i in game_items(tree) if i.data(0, Qt.ItemDataRole.UserRole)[1] == game_id)
+        item.setCheckState(0, Qt.CheckState.Checked if item.checkState(0) != Qt.CheckState.Checked
+                           else Qt.CheckState.PartiallyChecked)   # any change = one click
+        seen.append(window.ctx.storage.day_log.get(date(2026, 4, 1), game_id).status)
+        qapp.processEvents()
+    assert seen == [Status.CLEARED, Status.PARTIAL, Status.PENDING]
+    item = next(i for i in game_items(tree) if i.data(0, Qt.ItemDataRole.UserRole)[1] == game_id)
+    assert item.checkState(0) == Qt.CheckState.Unchecked
+
+
 def test_tick_marks_overdue_missed_and_updates_ui(window):
     window.ctx.clock.set(dt(4, 1, 16, 5))
     window.on_tick()
@@ -86,7 +102,23 @@ def test_focus_view_excludes_done(window):
     window.ctx.checklist.set_status(first.id, Status.CLEARED)
     window.focus_view.refresh()
     assert window.focus_view.table.rowCount() == 1
-    assert window.focus_view.table.item(0, 0).text() == "M:brace"
+    assert window.focus_view.table.item(0, 1).text() == "M:brace"
+    headers = [window.focus_view.table.horizontalHeaderItem(c).text() for c in range(5)]
+    assert "Vendor" not in headers
+
+
+def test_focus_check_block_sets_status(window):
+    from gamechecklist.ui.widgets.check_block import CheckBlock
+    fv = window.focus_view
+    fv.refresh()
+    block = fv.table.cellWidget(0, 0)
+    assert isinstance(block, CheckBlock)
+    game_id = block.game_id
+    block.statusChosen.emit(game_id, Status.PARTIAL)
+    assert window.ctx.storage.day_log.get(date(2026, 4, 1), game_id).status is Status.PARTIAL
+    QApplication.instance().processEvents()
+    fv.refresh()   # only the visible tab refreshes on its own
+    assert all(fv.table.cellWidget(r, 0).game_id != game_id for r in range(fv.table.rowCount()))
 
 
 def test_next_day_flow(window, monkeypatch):

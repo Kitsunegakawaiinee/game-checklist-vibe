@@ -28,7 +28,7 @@ def test_focus_sorted_by_deadline_and_excludes_done(env):
     d = env.add("D", time(20, 0))
     env.checklist.set_status(c.id, Status.CLEARED)
     env.checklist.set_status(d.id, Status.PARTIAL)
-    assert [r.game.name for r in env.checklist.focus()] == ["B", "D", "A"]   # partial stays, cleared goes
+    assert [r.game.name for r in env.checklist.focus()] == ["B", "A"]   # partial and cleared are done for focus
     env.checklist.set_status(b.id, Status.MISSED)
     assert "B" not in [r.game.name for r in env.checklist.focus()]
 

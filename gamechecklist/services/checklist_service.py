@@ -79,7 +79,7 @@ class ChecklistService:
         return rows
 
     def focus(self) -> list[BoardRow]:
-        """What still needs playing: pending or partial, nearest deadline first."""
+        """What still needs playing: pending only (partial counts as done for now), nearest deadline first."""
         rows = [r for r in self.board() if r.status in FOCUS_STATUSES]
         rows.sort(key=lambda r: (r.deadline, r.game.name.lower()))
         return rows

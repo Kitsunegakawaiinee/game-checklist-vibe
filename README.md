@@ -37,8 +37,9 @@ Tests: `pip install -r requirements-dev.txt && pytest`
 
 * **Manage tab / + buttons**: add categories, vendors and games (name, reset time in Thai time, notes).
   Archive hides a game but keeps its history; Delete removes history too.
-* **Checklist**: tick the box = cleared. Click the status button for Partial / Missed / Pending.
-* **Focus**: only pending + partial games, nearest deadline first, with a countdown.
+* **Checklist**: the box cycles not checked → checked (cleared) → partial (half box) → not checked. The status button still sets Missed.
+* **Focus**: only pending games (partial counts as done for now), nearest deadline first, with a countdown.
+  Each row has a check block at the front: ☐ not checked / ◐ partial / ☑ checked. No vendor column.
 * **Dashboard**: progress, resets in the next 3 hours, games on a missed streak,
   per-vendor rates, and a clickable heatmap (click a cell to correct any past day).
 * **Reset today**: sets every game to pending for the current sheet day.

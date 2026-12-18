@@ -12,15 +12,17 @@ from PySide6.QtWidgets import (
 from ..context import AppContext
 from ..domain.models import Status
 from . import dialogs
+from .checkstate import check_state_for, next_status
 from .common import guard
 from .formatting import status_text, time_left_text
 from .widgets.status_button import StatusButton
 
 KEY_ROLE = Qt.ItemDataRole.UserRole
+STATUS_ROLE = Qt.ItemDataRole.UserRole + 1   # status shown when the row was built
 
 
 class ChecklistView(QWidget):
-    """Category > Vendor > Game tree. Tick the box to clear; use the status button for partial/missed."""
+    """Category > Vendor > Game tree. The box cycles not checked -> checked -> partial; the status button sets any status."""
 
     changed = Signal()
 
@@ -55,7 +57,7 @@ class ChecklistView(QWidget):
             btn.clicked.connect(slot)
             bar.addWidget(btn)
         bar.addStretch(1)
-        hint = QLabel("Tick the box to mark cleared. Click the status to choose Partial, Missed or Pending.")
+        hint = QLabel("Click the box: checked = cleared, half = partial, empty = pending. Status button for Missed.")
         hint.setStyleSheet("color: gray;")
         bar.addWidget(hint)
         for text, slot in (("Expand all", self.tree.expandAll), ("Collapse all", self.tree.collapseAll)):
@@ -116,11 +118,10 @@ class ChecklistView(QWidget):
         item = QTreeWidgetItem(parent, [
             row.game.name, f"{row.game.reset_time:%H:%M}", "", time_left_text(row, now), row.game.notes,
         ])
-        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-        item.setCheckState(
-            0, Qt.CheckState.Checked if row.status is Status.CLEARED else Qt.CheckState.Unchecked
-        )
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsUserTristate)
+        item.setCheckState(0, check_state_for(row.status))
         item.setData(0, KEY_ROLE, ("game", row.game.id))
+        item.setData(0, STATUS_ROLE, row.status)
         item.setSizeHint(0, QSize(0, 30))
         button = StatusButton(row.game.id)
         button.apply(row.display, status_text(row))
@@ -134,8 +135,10 @@ class ChecklistView(QWidget):
         key = item.data(0, KEY_ROLE)
         if not key or key[0] != "game":
             return
-        cleared = item.checkState(0) == Qt.CheckState.Checked
-        guard(self, self.ctx.checklist.set_status, key[1], Status.CLEARED if cleared else Status.PENDING)
+        # Qt has already advanced the box; decide the new status from what was stored instead,
+        # so the cycle is the same on every click: not checked -> checked -> partial -> not checked.
+        previous = item.data(0, STATUS_ROLE)
+        guard(self, self.ctx.checklist.set_status, key[1], next_status(previous))
         self._emit_changed_later()
 
     def _on_status_chosen(self, game_id: int, status: Status) -> None:
